@@ -1,0 +1,38 @@
+# Coverage is advisory until enabled as a required branch-protection status check.
+name: Coverage
+
+on:
+    pull_request:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    coverage:
+        if: >-
+            github.event_name == 'pull_request' &&
+            toJSON(github.event.pull_request.flow) == '0' &&
+            toJSON(github.event.pull_request.head.repo_id) != 'null' &&
+            toJSON(github.event.pull_request.head.repo_id) == toJSON(github.event.pull_request.base.repo_id)
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+            - name: Generate coverage reports
+              run: sh .forgejo/scripts/ci.sh coverage
+
+            - name: Upload coverage reports
+              uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+              with:
+                  name: coverage-reports
+                  path: |
+                      coverage/lcov.info
+                      coverage/cobertura-coverage.xml
+                  if-no-files-found: error

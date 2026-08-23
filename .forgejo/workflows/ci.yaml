@@ -1,0 +1,97 @@
+# Pull requests, pushes to main, and dispatches run the same checks; the ci_ok
+# aggregate check must pass before merge.
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    gitleaks:
+        if: >-
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')) ||
+            (github.event_name == 'pull_request' &&
+            toJSON(github.event.pull_request.flow) == '0' &&
+            toJSON(github.event.pull_request.head.repo_id) != 'null' &&
+            toJSON(github.event.pull_request.head.repo_id) == toJSON(github.event.pull_request.base.repo_id))
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Scan repository history
+              run: sh .forgejo/scripts/ci.sh gitleaks
+
+    flake_eval:
+        if: >-
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')) ||
+            (github.event_name == 'pull_request' &&
+            toJSON(github.event.pull_request.flow) == '0' &&
+            toJSON(github.event.pull_request.head.repo_id) != 'null' &&
+            toJSON(github.event.pull_request.head.repo_id) == toJSON(github.event.pull_request.base.repo_id))
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+            - name: Evaluate checks
+              run: sh .forgejo/scripts/ci.sh eval "${{ github.sha }}"
+
+    checks:
+        needs: flake_eval
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+            - name: Build checks
+              run: sh .forgejo/scripts/ci.sh build-all "${{ github.sha }}"
+
+            - name: Generate coverage reports after merge
+              if: ${{ github.event_name == 'push' }}
+              run: sh .forgejo/scripts/ci.sh coverage
+
+            - name: Upload coverage reports
+              if: ${{ github.event_name == 'push' }}
+              uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+              with:
+                  name: coverage-reports
+                  path: |
+                      coverage/lcov.info
+                      coverage/cobertura-coverage.xml
+                  if-no-files-found: error
+
+    # ci_ok must remain unguarded: rejected PRs must fail the required check,
+    # not report skipped success.
+    ci_ok:
+        if: ${{ always() }}
+        needs: [gitleaks, flake_eval, checks]
+        runs-on: nixos
+        timeout-minutes: 5
+        steps:
+            - name: Verify all checks passed
+              env:
+                  GITLEAKS_RESULT: ${{ needs.gitleaks.result }}
+                  FLAKE_EVAL_RESULT: ${{ needs.flake_eval.result }}
+                  CHECKS_RESULT: ${{ needs.checks.result }}
+              run: |
+                  test "$GITLEAKS_RESULT" = success
+                  test "$FLAKE_EVAL_RESULT" = success
+                  test "$CHECKS_RESULT" = success

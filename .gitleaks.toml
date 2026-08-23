@@ -1,0 +1,9 @@
+title = "pi-dev-config secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Secret guard test fixture"
+targetRules = ["generic-api-key"]
+paths = ['''^src/features/secret-guard/adapters/secret-guard\.test\.ts$''']
