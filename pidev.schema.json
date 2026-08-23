@@ -1,0 +1,1176 @@
+{
+    "type": "object",
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "Editor JSON Schema location. Does not affect runtime settings."
+        },
+        "disable": {
+            "type": "array",
+            "items": {
+                "enum": [
+                    "secretGuard",
+                    "read",
+                    "edit",
+                    "search",
+                    "web",
+                    "prGuard",
+                    "shellPreference",
+                    "toolPreference",
+                    "autoMode",
+                    "permissions",
+                    "rtk",
+                    "graphify",
+                    "promptSlim",
+                    "todo",
+                    "routing",
+                    "autoCompact",
+                    "caveman",
+                    "ponytail",
+                    "help",
+                    "commitSign",
+                    "checkpoints",
+                    "promptNormalization",
+                    "atMentionContext",
+                    "inlineReferences",
+                    "sessionTracker",
+                    "subagents",
+                    "question",
+                    "timer",
+                    "workingIndicator",
+                    "notifications",
+                    "tokenCount",
+                    "bashClock",
+                    "turnUsage",
+                    "usageDashboard",
+                    "fileMention",
+                    "markdownViewer",
+                    "statusline",
+                    "paste",
+                    "vim",
+                    "tmuxFocusCursor",
+                    "lazyTools",
+                    "contextAudit"
+                ]
+            },
+            "description": "Extension names to skip. Global and project lists are unioned; see features/registry.ts."
+        },
+        "vim": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Modal vim editor (normal/insert). Off by default."
+                }
+            },
+            "additionalProperties": false
+        },
+        "tmuxFocusCursor": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Hide the editor cursor while its tmux pane is unfocused."
+                }
+            },
+            "additionalProperties": false
+        },
+        "promptSlim": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Omit generic Pi documentation guidance except during explicit Pi-help turns."
+                }
+            },
+            "additionalProperties": false
+        },
+        "statusline": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string",
+                    "description": "Optional shell command whose stdout is appended as an extra status-line row."
+                },
+                "palettes": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "properties": {
+                                "outer": {
+                                    "type": "object",
+                                    "required": ["rgb", "ansi256"],
+                                    "properties": {
+                                        "rgb": {
+                                            "type": "array",
+                                            "additionalItems": false,
+                                            "items": [
+                                                {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 255
+                                                },
+                                                {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 255
+                                                },
+                                                {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 255
+                                                }
+                                            ],
+                                            "minItems": 3
+                                        },
+                                        "ansi256": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 255
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "inner": {
+                                    "type": "object",
+                                    "required": ["rgb", "ansi256"],
+                                    "properties": {
+                                        "rgb": {
+                                            "type": "array",
+                                            "additionalItems": false,
+                                            "items": [
+                                                {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 255
+                                                },
+                                                {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 255
+                                                },
+                                                {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 255
+                                                }
+                                            ],
+                                            "minItems": 3
+                                        },
+                                        "ansi256": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 255
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "description": "Per-Pi-theme pill backgrounds. Unknown or malformed palettes fall back to theme tokens."
+                }
+            },
+            "additionalProperties": false
+        },
+        "sessionTracker": {
+            "type": "object",
+            "properties": {
+                "needsInputModel": {
+                    "type": "string",
+                    "description": "Small model used to classify required input. Defaults to the default preset's draft model."
+                }
+            },
+            "additionalProperties": false
+        },
+        "timer": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "On by default."
+                },
+                "workingVerbs": {
+                    "anyOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "description": "Non-empty array replaces the built-in 200-verb rotation; false keeps plain Working text."
+                        },
+                        {
+                            "type": "boolean",
+                            "const": false
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "web": {
+            "type": "object",
+            "properties": {
+                "search": {
+                    "type": "object",
+                    "properties": {
+                        "limit": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "read": {
+                    "type": "object",
+                    "properties": {
+                        "maxTokens": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "maxResponseBytes": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "timeoutMs": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "read": {
+            "type": "object",
+            "properties": {
+                "grepGateKb": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Redirect an unbounded read larger than this many KB to grep first. 0 disables."
+                },
+                "grepGateBypass": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "File extensions that skip the grep gate."
+                }
+            },
+            "additionalProperties": false
+        },
+        "commitSign": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "warn"
+                        },
+                        {
+                            "type": "string",
+                            "const": "confirm"
+                        },
+                        {
+                            "type": "string",
+                            "const": "block"
+                        }
+                    ]
+                },
+                "minTimeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": false
+        },
+        "bashGate": {
+            "type": "object",
+            "properties": {
+                "rules": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "description": "Internal authorization identifier."
+                            },
+                            "cmd": {
+                                "anyOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                ]
+                            },
+                            "subcommands": {
+                                "anyOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                ]
+                            },
+                            "args": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "flagAny": {
+                                "anyOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                ]
+                            },
+                            "clusteredShortFlags": {
+                                "type": "boolean"
+                            },
+                            "redirects": {
+                                "enum": ["any-write", "append", "truncate"]
+                            },
+                            "constructAny": {
+                                "anyOf": [
+                                    {
+                                        "enum": [
+                                            "command-substitution",
+                                            "process-substitution",
+                                            "heredoc",
+                                            "path-assignment",
+                                            "dynamic-command-name"
+                                        ]
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "enum": [
+                                                "command-substitution",
+                                                "process-substitution",
+                                                "heredoc",
+                                                "path-assignment",
+                                                "dynamic-command-name"
+                                            ]
+                                        }
+                                    }
+                                ]
+                            },
+                            "sessionScope": {
+                                "enum": ["rule", "command", "command-names", "expression"]
+                            },
+                            "reason": {
+                                "type": "string"
+                            },
+                            "effects": {
+                                "type": "array",
+                                "items": {
+                                    "enum": [
+                                        "read",
+                                        "write",
+                                        "delete",
+                                        "process",
+                                        "network",
+                                        "external-path",
+                                        "credential",
+                                        "privileged"
+                                    ]
+                                }
+                            },
+                            "ambiguous": {
+                                "type": "boolean"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "description": "Extra protected rules added to built-in destructive-command protections. Project values may only make policy stricter."
+                },
+                "allowRules": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "description": "Internal authorization identifier."
+                            },
+                            "cmd": {
+                                "anyOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                ]
+                            },
+                            "subcommands": {
+                                "anyOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                ]
+                            },
+                            "args": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "flagAny": {
+                                "anyOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                ]
+                            },
+                            "clusteredShortFlags": {
+                                "type": "boolean"
+                            },
+                            "redirects": {
+                                "enum": ["any-write", "append", "truncate"]
+                            },
+                            "constructAny": {
+                                "anyOf": [
+                                    {
+                                        "enum": [
+                                            "command-substitution",
+                                            "process-substitution",
+                                            "heredoc",
+                                            "path-assignment",
+                                            "dynamic-command-name"
+                                        ]
+                                    },
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "enum": [
+                                                "command-substitution",
+                                                "process-substitution",
+                                                "heredoc",
+                                                "path-assignment",
+                                                "dynamic-command-name"
+                                            ]
+                                        }
+                                    }
+                                ]
+                            },
+                            "sessionScope": {
+                                "enum": ["rule", "command", "command-names", "expression"]
+                            },
+                            "reason": {
+                                "type": "string"
+                            },
+                            "effects": {
+                                "type": "array",
+                                "items": {
+                                    "enum": [
+                                        "read",
+                                        "write",
+                                        "delete",
+                                        "process",
+                                        "network",
+                                        "external-path",
+                                        "credential",
+                                        "privileged"
+                                    ]
+                                }
+                            },
+                            "ambiguous": {
+                                "type": "boolean"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "description": "Extra routine commands trusted by global configuration."
+                }
+            },
+            "additionalProperties": false
+        },
+        "permissions": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "enum": ["guarded", "auto", "bypass"]
+                },
+                "effects": {
+                    "type": "object",
+                    "properties": {
+                        "read": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        },
+                        "write": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        },
+                        "delete": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        },
+                        "process": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        },
+                        "network": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        },
+                        "external-path": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        },
+                        "credential": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        },
+                        "privileged": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "const": "allow"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "ask"
+                                },
+                                {
+                                    "type": "string",
+                                    "const": "deny"
+                                }
+                            ]
+                        }
+                    },
+                    "description": "Per-effect decision overrides.",
+                    "additionalProperties": false
+                },
+                "allowedDomains": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Global web_read allowlist. Exact hosts or leading wildcards such as *.example.com for the apex and subdomains. Project values are ignored."
+                }
+            },
+            "additionalProperties": false
+        },
+        "autoMode": {
+            "type": "object",
+            "properties": {
+                "model": {
+                    "type": "string",
+                    "description": "Reviewer model as provider/id or model id. Defaults to the active model."
+                },
+                "thinking": {
+                    "enum": ["minimal", "low", "medium", "high", "xhigh", "max"]
+                },
+                "policy": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "graphify": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
+        "notifications": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "enum": ["off", "bell", "desktop", "both"]
+                }
+            },
+            "additionalProperties": false
+        },
+        "checkpoints": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
+        "subagents": {
+            "type": "object",
+            "patternProperties": {
+                "^.*$": {
+                    "type": "object",
+                    "properties": {
+                        "model": {
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            }
+        },
+        "routing": {
+            "type": "object",
+            "properties": {
+                "defaultPreset": {
+                    "type": "string"
+                },
+                "presets": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "properties": {
+                                "fast": {
+                                    "anyOf": [
+                                        {
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": ["model"],
+                                                    "properties": {
+                                                        "model": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "description": "Existing models.json id, or provider/id."
+                                                        },
+                                                        "thinkingLevel": {
+                                                            "enum": [
+                                                                "off",
+                                                                "minimal",
+                                                                "low",
+                                                                "medium",
+                                                                "high",
+                                                                "xhigh",
+                                                                "max"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "anyOf": [
+                                                    {
+                                                        "type": "string"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": ["model"],
+                                                        "properties": {
+                                                            "model": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "description": "Existing models.json id, or provider/id."
+                                                            },
+                                                            "thinkingLevel": {
+                                                                "enum": [
+                                                                    "off",
+                                                                    "minimal",
+                                                                    "low",
+                                                                    "medium",
+                                                                    "high",
+                                                                    "xhigh",
+                                                                    "max"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                "base": {
+                                    "anyOf": [
+                                        {
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": ["model"],
+                                                    "properties": {
+                                                        "model": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "description": "Existing models.json id, or provider/id."
+                                                        },
+                                                        "thinkingLevel": {
+                                                            "enum": [
+                                                                "off",
+                                                                "minimal",
+                                                                "low",
+                                                                "medium",
+                                                                "high",
+                                                                "xhigh",
+                                                                "max"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "anyOf": [
+                                                    {
+                                                        "type": "string"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": ["model"],
+                                                        "properties": {
+                                                            "model": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "description": "Existing models.json id, or provider/id."
+                                                            },
+                                                            "thinkingLevel": {
+                                                                "enum": [
+                                                                    "off",
+                                                                    "minimal",
+                                                                    "low",
+                                                                    "medium",
+                                                                    "high",
+                                                                    "xhigh",
+                                                                    "max"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                "escalated": {
+                                    "anyOf": [
+                                        {
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": ["model"],
+                                                    "properties": {
+                                                        "model": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "description": "Existing models.json id, or provider/id."
+                                                        },
+                                                        "thinkingLevel": {
+                                                            "enum": [
+                                                                "off",
+                                                                "minimal",
+                                                                "low",
+                                                                "medium",
+                                                                "high",
+                                                                "xhigh",
+                                                                "max"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "anyOf": [
+                                                    {
+                                                        "type": "string"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": ["model"],
+                                                        "properties": {
+                                                            "model": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "description": "Existing models.json id, or provider/id."
+                                                            },
+                                                            "thinkingLevel": {
+                                                                "enum": [
+                                                                    "off",
+                                                                    "minimal",
+                                                                    "low",
+                                                                    "medium",
+                                                                    "high",
+                                                                    "xhigh",
+                                                                    "max"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                "deep": {
+                                    "anyOf": [
+                                        {
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": ["model"],
+                                                    "properties": {
+                                                        "model": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "description": "Existing models.json id, or provider/id."
+                                                        },
+                                                        "thinkingLevel": {
+                                                            "enum": [
+                                                                "off",
+                                                                "minimal",
+                                                                "low",
+                                                                "medium",
+                                                                "high",
+                                                                "xhigh",
+                                                                "max"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "anyOf": [
+                                                    {
+                                                        "type": "string"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": ["model"],
+                                                        "properties": {
+                                                            "model": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "description": "Existing models.json id, or provider/id."
+                                                            },
+                                                            "thinkingLevel": {
+                                                                "enum": [
+                                                                    "off",
+                                                                    "minimal",
+                                                                    "low",
+                                                                    "medium",
+                                                                    "high",
+                                                                    "xhigh",
+                                                                    "max"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                "draft": {
+                                    "anyOf": [
+                                        {
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": ["model"],
+                                                    "properties": {
+                                                        "model": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "description": "Existing models.json id, or provider/id."
+                                                        },
+                                                        "thinkingLevel": {
+                                                            "enum": [
+                                                                "off",
+                                                                "minimal",
+                                                                "low",
+                                                                "medium",
+                                                                "high",
+                                                                "xhigh",
+                                                                "max"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "anyOf": [
+                                                    {
+                                                        "type": "string"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": ["model"],
+                                                        "properties": {
+                                                            "model": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "description": "Existing models.json id, or provider/id."
+                                                            },
+                                                            "thinkingLevel": {
+                                                                "enum": [
+                                                                    "off",
+                                                                    "minimal",
+                                                                    "low",
+                                                                    "medium",
+                                                                    "high",
+                                                                    "xhigh",
+                                                                    "max"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "description": "Named model sets available through /routing-preset."
+                }
+            },
+            "additionalProperties": false
+        },
+        "autoCompact": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "minTokens": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "softPercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "softCeilingTokens": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "hardPercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "hardCeilingTokens": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "minTurnsSinceCompaction": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": false
+        },
+        "secretGuard": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "off"
+                        },
+                        {
+                            "type": "string",
+                            "const": "warn"
+                        },
+                        {
+                            "type": "string",
+                            "const": "block"
+                        }
+                    ]
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "scrubFrom": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "runSecretsDir": {
+                    "type": "string"
+                },
+                "minSecretLen": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "pi-dev-config settings",
+    "description": "Global ~/.pi/agent/pidev.json or project-local .pi/pidev.json. Project values override global values; disable lists and list-valued fields are unioned. All settings are optional.",
+    "$comment": "Generated from src/shared/infra/config-schema.ts by npm run schema:generate. Do not edit directly.",
+    "patternProperties": {
+        "^//": {
+            "description": "Comment-only metadata key ignored by the runtime loader."
+        }
+    }
+}
