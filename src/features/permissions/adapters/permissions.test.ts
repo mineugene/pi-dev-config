@@ -2,13 +2,14 @@ import {
     existsSync,
     mkdirSync,
     mkdtempSync,
+    realpathSync,
     rmSync,
     statSync,
     symlinkSync,
     writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
     ExtensionAPI,
@@ -566,7 +567,8 @@ describe("permission adapter", () => {
         sessionStart();
         const guidance = await prompt();
         const sessionTempDirectory = guidance?.match(/Use `([^`]+)` for temporary files/u)?.[1];
-        expect(sessionTempDirectory).toMatch(/^\/tmp\/pi-test-session-/u);
+        expect(dirname(sessionTempDirectory ?? "")).toBe(realpathSync(tmpdir()));
+        expect(basename(sessionTempDirectory ?? "")).toMatch(/^pi-test-session-/u);
         expect(statSync(sessionTempDirectory ?? "").mode & 0o777).toBe(0o700);
 
         const tempFile = join(sessionTempDirectory ?? "", "notes.txt");
