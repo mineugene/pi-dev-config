@@ -144,12 +144,14 @@ describe("askPermission", () => {
         expect(lines.every((line) => line.length <= 40)).toBe(true);
     });
 
-    it("keeps controls visible and compacts a long command on a short terminal", async () => {
-        const { dialog } = await openDialog(undefined, { rows: 12 });
+    it("keeps controls visible, pads components, and compacts a long command", async () => {
+        const { dialog } = await openDialog(undefined, { rows: 16 });
         const lines = dialog().render(80);
         const text = lines.join("\n");
-        expect(lines).toHaveLength(7);
-        expect(text).toContain("Allow this shell command?");
+        expect(lines.length).toBeLessThanOrEqual(13);
+        expect(lines[0]).toBe("");
+        expect(lines[1]).toContain("Allow this shell command?");
+        expect(lines[2]).toBe("");
         expect(text).toContain("Allow once");
         expect(text).toContain("Deny");
         expect(text).toContain("up/down");
@@ -158,25 +160,32 @@ describe("askPermission", () => {
         expect(text).toContain("7 more lines, press e to expand");
         expect(text).not.toContain("line 9");
         expect(text).not.toContain("Effects: read.");
+        const choicesIndex = lines.findIndex((line) => line.includes("> Allow once"));
+        expect(lines[choicesIndex - 1]).toBe("");
+        const hintIndex = lines.findIndex((line) => line.includes("up/down"));
+        expect(lines[hintIndex - 1]).toBe("");
     });
 
     it("drops details before rationale when compacting", async () => {
         const details = ["effect one", "effect two", "effect three", "effect four"];
         const { dialog } = await openDialog(
             { ...request, target: "line 1\nline 2", rationale: "Review reason.", details },
-            { rows: 10 },
+            { rows: 15 },
         );
-        const text = dialog().render(80).join("\n");
+        const lines = dialog().render(80);
+        const text = lines.join("\n");
+        expect(lines[0]).toBe("");
         expect(text).toContain("line 1");
         expect(text).toContain("Review reason.");
         expect(text).not.toContain("effect one");
         expect(text).toContain("e expand");
         expect(text).toContain("Allow once");
         expect(text).toContain("Deny");
+        expect(lines.join("\n")).not.toContain("\n\n\n");
     });
 
     it("expands and scrolls the body while controls stay pinned", async () => {
-        const { dialog } = await openDialog(undefined, { rows: 12 });
+        const { dialog } = await openDialog(undefined, { rows: 16 });
         dialog().render(80);
         dialog().handleInput("e");
         const expanded = dialog().render(80);
@@ -200,7 +209,7 @@ describe("askPermission", () => {
     });
 
     it("scrolls the expanded body with the mouse wheel", async () => {
-        const { dialog } = await openDialog(undefined, { rows: 12 });
+        const { dialog } = await openDialog(undefined, { rows: 16 });
         dialog().render(80);
         dialog().handleInput("e");
         dialog().render(80);
