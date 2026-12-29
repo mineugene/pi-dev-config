@@ -17,8 +17,7 @@ import {
 const INSET = "  ";
 /** Rows of the status footer (two status lines plus one gap) that the popup must sit above. */
 const FOOTER_ROWS = 3;
-const OVERLAY_MAX_HEIGHT_PERCENT = 70;
-const OVERLAY_MAX_HEIGHT = `${OVERLAY_MAX_HEIGHT_PERCENT}%` as const;
+const OVERLAY_MAX_HEIGHT = "100%" as const;
 const queuedDialogs: object[] = [];
 
 interface PermissionWaiter {
@@ -55,9 +54,7 @@ function maxDialogRows(terminalRows: number | undefined): number {
     if (terminalRows === undefined || !Number.isFinite(terminalRows)) {
         return Number.POSITIVE_INFINITY;
     }
-    const available = Math.max(1, terminalRows - FOOTER_ROWS);
-    const percentage = Math.floor((terminalRows * OVERLAY_MAX_HEIGHT_PERCENT) / 100);
-    return Math.max(1, Math.min(percentage, available));
+    return Math.max(1, terminalRows - FOOTER_ROWS);
 }
 
 function tightHint(
@@ -202,29 +199,61 @@ class PermissionDialog {
             return truncateToWidth(index === this.selected ? theme.fg("accent", row) : row, inner);
         });
         const withHint = limit >= choiceLines.length + 1;
-        const withTitle = withHint && limit >= choiceLines.length + 2;
-        const bodyBudget = withHint
-            ? Math.max(0, limit - choiceLines.length - 1 - (withTitle ? 1 : 0))
-            : 0;
+        const withTitle = withHint && limit >= choiceLines.length + 3;
+        const contentRows = (withTitle ? 1 : 0) + 1 + choiceLines.length + (withHint ? 1 : 0);
+        if (limit < contentRows) {
+            const packedChoices = packChoiceRows(
+                choiceLines,
+                withHint ? Math.max(1, limit - 1) : limit,
+                inner,
+            );
+            const lines = packedChoices.map((line) => INSET + line);
+            if (withHint) {
+                const hint = tightHint(inner, {
+                    scrollable: false,
+                    expandable: false,
+                    expanded: false,
+                });
+                lines.push(INSET + theme.fg("dim", hint));
+            }
+            this.compactAvailable = false;
+            this.bodyViewport = 0;
+            this.bodyLineCount = 0;
+            return lines.slice(0, limit);
+        }
+
+        const extraRows = limit - contentRows;
+        const padding = {
+            top: extraRows >= 1,
+            titleBody: withTitle && extraRows >= 2,
+            choicesHint: withHint && extraRows >= (withTitle ? 3 : 2),
+            bodyChoices: extraRows >= (withTitle ? 4 : 3),
+        };
+        const paddingRows =
+            (padding.top ? 1 : 0) +
+            (padding.titleBody ? 1 : 0) +
+            (padding.bodyChoices ? 1 : 0) +
+            (padding.choicesHint ? 1 : 0);
+        const bodyBudget = 1 + extraRows - paddingRows;
         const fullBody = [
             ...commandLines,
             ...(rationaleLines.length > 0 ? ["", ...rationaleLines] : []),
             ...(detailLines.length > 0 ? ["", ...detailLines] : []),
         ];
-        const compactAll = [...commandLines, ...rationaleLines, ...detailLines];
-        const withoutDetails = [...commandLines, ...rationaleLines];
+        const commandAndRationale = [
+            ...commandLines,
+            ...(rationaleLines.length > 0 ? ["", ...rationaleLines] : []),
+        ];
         let collapsedBody: string[];
         let hidden = false;
         if (fullBody.length <= bodyBudget) {
             collapsedBody = fullBody;
-        } else if (compactAll.length <= bodyBudget) {
-            collapsedBody = compactAll;
-        } else if (detailLines.length > 0 && withoutDetails.length <= bodyBudget) {
-            collapsedBody = withoutDetails;
+        } else if (detailLines.length > 0 && commandAndRationale.length <= bodyBudget) {
+            collapsedBody = commandAndRationale;
             hidden = true;
-        } else if (commandLines.length <= bodyBudget) {
+        } else if (rationaleLines.length > 0 && commandLines.length <= bodyBudget) {
             collapsedBody = commandLines;
-            hidden = rationaleLines.length > 0 || detailLines.length > 0;
+            hidden = true;
         } else {
             collapsedBody = clampedCommand(commandLines, bodyBudget, inner, theme);
             hidden = true;
@@ -246,10 +275,13 @@ class PermissionDialog {
             expanded: this.expanded,
         });
         const lines: string[] = [];
+        if (padding.top) lines.push("");
         if (withTitle) lines.push(INSET + truncateToWidth(theme.fg("accent", title), inner));
+        if (padding.titleBody) lines.push("");
         for (const line of visibleBody) lines.push(INSET + line);
-        if (withHint) lines.push(...choiceLines.map((line) => INSET + line));
-        else lines.push(...packChoiceRows(choiceLines, limit, inner).map((line) => INSET + line));
+        if (padding.bodyChoices) lines.push("");
+        lines.push(...choiceLines.map((line) => INSET + line));
+        if (padding.choicesHint) lines.push("");
         if (withHint) lines.push(INSET + theme.fg("dim", hint));
         return lines;
     }
