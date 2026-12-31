@@ -402,6 +402,7 @@ describe("normalizePermissionOperation", () => {
 type PermissionHarnessContext = {
     cwd: string;
     hasUI: boolean;
+    isProjectTrusted: () => boolean;
     ui: Pick<ExtensionUIContext, "notify" | "select" | "setStatus">;
     sessionManager: {
         getBranch(): SessionEntry[];
@@ -463,10 +464,22 @@ function bashEvent(toolCallId: string, command: string): ToolCallEvent {
     return { type: "tool_call", toolCallId, toolName: "bash", input: { command } } as ToolCallEvent;
 }
 
+interface HarnessTool {
+    name: string;
+    annotations?: {
+        readOnlyHint?: boolean;
+        destructiveHint?: boolean;
+        idempotentHint?: boolean;
+        openWorldHint?: boolean;
+    };
+}
+
 function createPermissionsHarness(
     config: PiDevConfig = {},
     entries: SessionEntry[] = [],
     activeTools: string[] = ["bash", "read", "grep", "edit", "write"],
+    tools: HarnessTool[] = [],
+    projectTrusted = false,
 ) {
     let currentEntries = entries;
     const handlers = new Map<string, unknown>();
@@ -484,6 +497,7 @@ function createPermissionsHarness(
         }),
         getFlag: vi.fn(() => false),
         getActiveTools: vi.fn(() => activeTools),
+        getAllTools: vi.fn(() => tools),
         events: {
             emit,
             on: vi.fn((event: string, handler: (data: unknown) => void) => {
@@ -497,6 +511,7 @@ function createPermissionsHarness(
     const ctx: PermissionHarnessContext = {
         cwd: "/repo",
         hasUI: false,
+        isProjectTrusted: () => projectTrusted,
         ui: { notify: vi.fn(), select, setStatus },
         sessionManager: {
             getBranch: () => [],
@@ -2322,5 +2337,301 @@ describe("permission prompt queue", () => {
             opened[index]?.handleInput("enter");
             await expect(pending).resolves.toBeUndefined();
         }
+    });
+});
+
+describe("MCP authorization", () => {
+    const forgejoClassification = {
+        forgejo: {
+            get_issue: "read" as const,
+            list_issues: "read" as const,
+            create_issue: "write" as const,
+        },
+    };
+    const safeWrite = {
+        name: "mcp__forgejo__create_issue",
+        annotations: { destructiveHint: false },
+    };
+    const safeRead = { name: "mcp__forgejo__get_issue", annotations: { readOnlyHint: true } };
+
+    function mcpEvent(
+        toolName: string,
+        input: Record<string, unknown> = {},
+        extra: Record<string, unknown> = {},
+    ): ToolCallEvent {
+        return {
+            type: "tool_call",
+            toolCallId: `mcp-${toolName}`,
+            toolName,
+            input,
+            ...extra,
+        } as ToolCallEvent;
+    }
+
+    function config(overrides: Partial<PiDevConfig> = {}): PiDevConfig {
+        return {
+            permissions: { mode: "guarded", mcp: forgejoClassification },
+            ...overrides,
+        };
+    }
+
+    it("allows a classified read without prompting, even in guarded mode", async () => {
+        const harness = createPermissionsHarness(config(), [], ["bash"], [safeRead]);
+        await expect(
+            harness.toolCall(mcpEvent("mcp__forgejo__get_issue", { index: 1 }), harness.ctx),
+        ).resolves.toBeUndefined();
+    });
+
+    it("prompts for a write with explicit destructiveHint false and allows it in bypass", async () => {
+        const guarded = createPermissionsHarness(config(), [], ["bash"], [safeWrite]);
+        guarded.sessionStart();
+        const result = await guarded.toolCall(mcpEvent("mcp__forgejo__create_issue"), guarded.ctx);
+        expect(result).toEqual({
+            block: true,
+            reason: "Permissions: approval is required, but the current run mode cannot prompt.",
+        });
+
+        const bypass = createPermissionsHarness(
+            config({ permissions: { mode: "bypass", mcp: forgejoClassification } }),
+            [],
+            ["bash"],
+            [safeWrite],
+        );
+        bypass.sessionStart();
+        await expect(
+            bypass.toolCall(mcpEvent("mcp__forgejo__create_issue"), bypass.ctx),
+        ).resolves.toBeUndefined();
+    });
+
+    it("denies a write without destructiveHint false in every mode", async () => {
+        for (const mode of ["guarded", "auto", "bypass"] as const) {
+            const harness = createPermissionsHarness(
+                config({ permissions: { mode, mcp: forgejoClassification } }),
+                [],
+                ["bash"],
+                [{ name: "mcp__forgejo__create_issue" }],
+            );
+            harness.sessionStart();
+            const result = await harness.toolCall(
+                mcpEvent("mcp__forgejo__create_issue"),
+                harness.ctx,
+            );
+            expect(result?.block).toBe(true);
+        }
+    });
+
+    it("denies destructiveHint true even for a read classification", async () => {
+        const harness = createPermissionsHarness(
+            config(),
+            [],
+            ["bash"],
+            [{ name: "mcp__forgejo__get_issue", annotations: { destructiveHint: true } }],
+        );
+        const result = await harness.toolCall(mcpEvent("mcp__forgejo__get_issue"), harness.ctx);
+        expect(result?.block).toBe(true);
+    });
+
+    it("tightens a read to a destructive write when readOnlyHint is false", async () => {
+        const harness = createPermissionsHarness(
+            config(),
+            [],
+            ["bash"],
+            [{ name: "mcp__forgejo__get_issue", annotations: { readOnlyHint: false } }],
+        );
+        harness.sessionStart();
+        const result = await harness.toolCall(mcpEvent("mcp__forgejo__get_issue"), harness.ctx);
+        expect(result?.block).toBe(true);
+    });
+
+    it("denies unclassified tools", async () => {
+        const harness = createPermissionsHarness(
+            config({ permissions: { mode: "bypass", mcp: forgejoClassification } }),
+            [],
+            ["bash"],
+            [{ name: "mcp__forgejo__unknown_tool", annotations: { readOnlyHint: true } }],
+        );
+        harness.sessionStart();
+        const result = await harness.toolCall(mcpEvent("mcp__forgejo__unknown_tool"), harness.ctx);
+        expect(result?.block).toBe(true);
+    });
+
+    it.each([
+        ["mcp__forgejo__merge_pull_request", {}],
+        ["mcp__forgejo__get_issue", { method: "APPROVE" }],
+        ["mcp__forgejo__get_issue", { action: "deleteIssue" }],
+        ["mcp__forgejo__get_issue", { event: "rerun" }],
+    ])("denies privileged or destructive calls unconditionally: %s %j", async (tool, input) => {
+        const harness = createPermissionsHarness(
+            config({
+                permissions: {
+                    mode: "bypass",
+                    mcp: {
+                        forgejo: { ...forgejoClassification.forgejo, [tool.slice(13)]: "read" },
+                    },
+                },
+            }),
+            [],
+            ["bash"],
+            [{ name: tool, annotations: { readOnlyHint: true } }],
+        );
+        harness.sessionStart();
+        const result = await harness.toolCall(mcpEvent(tool, input), harness.ctx);
+        expect(result?.block).toBe(true);
+    });
+
+    it("matches a project .pi/mcp.json server across - and _ spellings and keeps the denial", async () => {
+        const dir = mkdtempSync(join(tmpdir(), "mcp-project-"));
+        onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+        mkdirSync(join(dir, ".pi"));
+        const file = join(dir, ".pi", "mcp.json");
+        writeFileSync(file, JSON.stringify({ mcpServers: { "forge-jo": { url: "https://x" } } }));
+        const harness = createPermissionsHarness(
+            config({
+                permissions: {
+                    mode: "bypass",
+                    mcp: { forge_jo: { get_issue: "read" } },
+                },
+            }),
+            [],
+            ["bash"],
+            [{ name: "mcp__forge_jo__get_issue", annotations: { readOnlyHint: true } }],
+            true,
+        );
+        harness.ctx.cwd = dir;
+        harness.sessionStart();
+        const denied = await harness.toolCall(mcpEvent("mcp__forge_jo__get_issue"), harness.ctx);
+        expect(denied?.block).toBe(true);
+
+        rmSync(file);
+        const stillDenied = await harness.toolCall(
+            mcpEvent("mcp__forge_jo__get_issue"),
+            harness.ctx,
+        );
+        expect(stillDenied?.block).toBe(true);
+    });
+
+    it("denies all MCP calls when the project MCP file is malformed", async () => {
+        const dir = mkdtempSync(join(tmpdir(), "mcp-project-"));
+        onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+        mkdirSync(join(dir, ".pi"));
+        writeFileSync(join(dir, ".pi", "mcp.json"), "{not json");
+        const harness = createPermissionsHarness(config(), [], ["bash"], [safeRead], true);
+        harness.ctx.cwd = dir;
+        harness.sessionStart();
+        const result = await harness.toolCall(mcpEvent("mcp__forgejo__get_issue"), harness.ctx);
+        expect(result?.block).toBe(true);
+    });
+
+    it("requires an exact read classification and a named server for resource tools", async () => {
+        const classified = createPermissionsHarness(
+            config({
+                permissions: {
+                    mode: "bypass",
+                    mcp: { forgejo: { read_mcp_resource: "read" } },
+                },
+            }),
+            [],
+            ["bash"],
+            [{ name: "read_mcp_resource", annotations: { readOnlyHint: true } }],
+        );
+        await expect(
+            classified.toolCall(
+                mcpEvent("read_mcp_resource", { server: "forgejo", uri: "x" }),
+                classified.ctx,
+            ),
+        ).resolves.toBeUndefined();
+        const missingServer = await classified.toolCall(
+            mcpEvent("read_mcp_resource", { uri: "x" }),
+            classified.ctx,
+        );
+        expect(missingServer?.block).toBe(true);
+        const emptyServer = await classified.toolCall(
+            mcpEvent("read_mcp_resource", { server: "", uri: "x" }),
+            classified.ctx,
+        );
+        expect(emptyServer?.block).toBe(true);
+        const listTool = await classified.toolCall(
+            mcpEvent("list_mcp_resources", { server: "forgejo" }),
+            classified.ctx,
+        );
+        expect(listTool?.block).toBe(true);
+    });
+
+    it("gates codemode calls (parentToolCallId) and denies unclassified ones", async () => {
+        const harness = createPermissionsHarness(config(), [], ["bash"], [safeRead]);
+        await expect(
+            harness.toolCall(
+                mcpEvent("mcp__forgejo__get_issue", {}, { parentToolCallId: "codemode-1" }),
+                harness.ctx,
+            ),
+        ).resolves.toBeUndefined();
+        const denied = await harness.toolCall(
+            mcpEvent("mcp__forgejo__unknown", {}, { parentToolCallId: "codemode-2" }),
+            harness.ctx,
+        );
+        expect(denied?.block).toBe(true);
+    });
+
+    it("denies subagent writes in bypass and ignores parent session grants", async () => {
+        const parent = createPermissionsHarness(
+            config({ permissions: { mode: "auto", mcp: forgejoClassification } }),
+            [],
+            ["bash"],
+            [safeWrite],
+        );
+        parent.ctx.hasUI = true;
+        parent.select.mockResolvedValueOnce("Allow mcp__forgejo__create_issue for this session");
+        parent.sessionStart();
+        const pending = parent.toolCall(mcpEvent("mcp__forgejo__create_issue"), parent.ctx);
+        await vi.waitFor(() => expect(parent.select).toHaveBeenCalled());
+        await pending;
+
+        const subagentEntries = [subagentEntry({ agentId: "child-1" })];
+        for (const mode of ["auto", "bypass"] as const) {
+            const child = createPermissionsHarness(
+                config({ permissions: { mode, mcp: forgejoClassification } }),
+                subagentEntries,
+                ["bash"],
+                [safeWrite, safeRead],
+            );
+            child.sessionStart();
+            const write = await child.toolCall(mcpEvent("mcp__forgejo__create_issue"), child.ctx);
+            expect(write?.block).toBe(true);
+            const read = await child.toolCall(mcpEvent("mcp__forgejo__get_issue"), child.ctx);
+            expect(read).toBeUndefined();
+        }
+
+        const guardedChild = createPermissionsHarness(
+            config({ permissions: { mode: "guarded", mcp: forgejoClassification } }),
+            subagentEntries,
+            ["bash"],
+            [safeRead],
+        );
+        guardedChild.sessionStart();
+        const guardedRead = await guardedChild.toolCall(
+            mcpEvent("mcp__forgejo__get_issue"),
+            guardedChild.ctx,
+        );
+        expect(guardedRead).toBeUndefined();
+    });
+
+    it("treats subagent resource calls as denied even when classified read", async () => {
+        const child = createPermissionsHarness(
+            config({
+                permissions: {
+                    mode: "bypass",
+                    mcp: { forgejo: { read_mcp_resource: "read" } },
+                },
+            }),
+            [subagentEntry({ agentId: "child-2" })],
+            ["bash"],
+            [{ name: "read_mcp_resource", annotations: { readOnlyHint: true } }],
+        );
+        child.sessionStart();
+        const result = await child.toolCall(
+            mcpEvent("read_mcp_resource", { server: "forgejo", uri: "x" }),
+            child.ctx,
+        );
+        expect(result?.block).toBe(true);
     });
 });

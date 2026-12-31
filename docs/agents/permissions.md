@@ -55,6 +55,12 @@ In `guarded` and `auto`, an allowed host resolves the `web_read` network decisio
 
 When `gh` exists on `PATH`, the web tool description, permission guidance, and GitHub `web_read` failures hint at using the `gh` CLI. Hints are suppressed when `gh` is absent.
 
+## MCP authorization
+
+Every `mcp__*` tool and the MCP resource tools go through the same pipeline, including codemode calls with `parentToolCallId`. Only global `permissions.mcp.<server>.<tool>` classifies a tool as `read` or `write`; project values are ignored and there are no wildcards. Server names canonicalize `-` and `_` the same way Pi does. Unclassified tools, tools whose name or `method`, `action`, or `event` argument contains a forbidden operation word (merge, approve, delete, remove, destroy, admin, sudo, ssh, sql, trigger, rerun, cancel), and tools of servers named in a trusted project's `.pi/mcp.json` are denied in every mode; a server seen in that file stays denied for the session and a malformed file denies all MCP calls.
+
+Annotations only tighten: `destructiveHint: true` denies, `readOnlyHint: false` turns a read into a write, and a write without explicit `destructiveHint: false` is treated as destructive and denied. Add-only MCP write tools must declare `destructiveHint: false`. Reads follow the read decision, with explicit `ask` or `deny` on `read` or `network` still restrictive. Resource tools need a nonempty `server` and an exact read classification for that tool. Subagents may only make classified, untightened `mcp__*` reads that need no approval; their writes and resource calls are denied in every mode, and parent session grants do not carry over.
+
 ## Other guards
 
 `secretGuard`, `prGuard`, signing checks, and the permission engine are independent restrictive layers. The permission normalizer reuses `shared/domain/secret-policy.ts` path and Bash matchers to assign the hard `credential` effect even when supplemental secret guard warnings or scrubbing are off. Registration order may short-circuit on a block, but no later handler may turn another guard's denial into an allow. Do not weaken secret protection, PR protections, signing behaviour, or subagent isolation.

@@ -21,6 +21,7 @@ import {
     isCommitWorkflow,
     resolveBashAllowRules,
 } from "../../../shared/domain/bash.ts";
+import { evaluateMcpCall, isMcpTool, MCP_RESOURCE_TOOLS } from "../../../shared/domain/mcp.ts";
 import {
     applyPermissionGuidance,
     formatPermissionGuidance,
@@ -49,6 +50,7 @@ import { DEFAULT_RUN_SECRETS_DIR } from "../../../shared/domain/secret-policy.ts
 import { extractBashFacts } from "../../../shared/infra/bash-parser.ts";
 import { hasCommand } from "../../../shared/infra/command-availability.ts";
 import type { PiDevConfig } from "../../../shared/infra/config.ts";
+import { readProjectMcpServers } from "../../../shared/infra/mcp-project.ts";
 import {
     type NormalizedToolCall,
     normalizePermissionToolCall,
@@ -179,6 +181,8 @@ export default function registerPermissions(
     const promptedPermissionCalls = new Set<string>();
     const authorizations = new ShellAuthorizationTransactions(pi);
     let authorizationOwner = new AbortController();
+    /** Project MCP servers seen this session stay denied even if the project file changes. */
+    const projectMcpServers = new Set<string>();
 
     function configuredMode(): PermissionMode {
         return resolvePermissionPolicy(configRef.current.permissions).mode;
@@ -207,6 +211,7 @@ export default function registerPermissions(
         usedToolCallIds.clear();
         siblingDecisions.clear();
         promptedPermissionCalls.clear();
+        projectMcpServers.clear();
         commitWorkflow = false;
         toPrWorkflow = false;
         commitGuidelinesRead = false;
@@ -244,6 +249,7 @@ export default function registerPermissions(
         seenToolCalls.clear();
         siblingDecisions.clear();
         promptedPermissionCalls.clear();
+        projectMcpServers.clear();
     });
 
     // An interactive skill invocation is a human decision: it authorizes only
@@ -369,6 +375,74 @@ export default function registerPermissions(
         event: ToolCallEvent,
         ctx: ExtensionContext,
     ): Promise<PreparedCall | { result: ToolCallEventResult | undefined }> {
+        if (isMcpTool(event.toolName)) {
+            const configuredPolicy = resolvePermissionPolicy(configRef.current.permissions);
+            const policy =
+                modeOverride === undefined
+                    ? configuredPolicy
+                    : { ...configuredPolicy, mode: modeOverride };
+            const entries = ctx.sessionManager.getEntries();
+            const metadata = subagentMetadata(entries);
+            const isSubagent = metadata !== undefined;
+            const trusted = typeof ctx.isProjectTrusted === "function" && ctx.isProjectTrusted();
+            const project = trusted ? readProjectMcpServers(ctx.cwd) : undefined;
+            if (project?.malformed) {
+                return {
+                    result: {
+                        block: true,
+                        reason: "Permissions: project MCP configuration is malformed; MCP is denied.",
+                    },
+                };
+            }
+            for (const server of project?.servers ?? []) projectMcpServers.add(server);
+            const annotations = pi
+                .getAllTools()
+                .find((tool) => tool.name === event.toolName)?.annotations;
+            const decision = evaluateMcpCall({
+                toolName: event.toolName,
+                input: event.input as Record<string, unknown>,
+                annotations,
+                classification: policy.mcp,
+                projectServers: projectMcpServers,
+            });
+            if (decision.kind === "deny") {
+                return { result: { block: true, reason: decision.reason } };
+            }
+            const { operation } = decision;
+            if (isSubagent) {
+                if (operation.effects.has("write") || MCP_RESOURCE_TOOLS.has(event.toolName)) {
+                    return {
+                        result: {
+                            block: true,
+                            reason: "Permissions: MCP writes and resource calls are not allowed for this subagent.",
+                        },
+                    };
+                }
+                if (authorize(operation, policy) !== "allow") {
+                    return {
+                        result: {
+                            block: true,
+                            reason: "Permissions: MCP reads needing approval are not allowed for this subagent.",
+                        },
+                    };
+                }
+            }
+            return {
+                normalized: { operation },
+                operation,
+                policy,
+                bashDecision: "allow",
+                bashAuthorization: undefined,
+                similarPermissionIds: [],
+                similarFamilies: [],
+                bashSource: "protected",
+                bashWait: undefined,
+                entries,
+                grantScope: sessionGrantScope(entries),
+                subagentPolicy: undefined,
+                commitGate: false,
+            };
+        }
         const configuredSecretPatterns = configRef.current.secretGuard?.paths;
         const normalized = await normalizePermissionToolCall(
             event,

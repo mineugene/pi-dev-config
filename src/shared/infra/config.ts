@@ -143,7 +143,10 @@ export function loadConfig(cwd: string): PiDevConfig {
     const project = readJsonObject(join(cwd, CONFIG_DIR_NAME, "pidev.json"));
     const permissions = mergePermissionConfigs(
         normalizePermissionConfig(global.permissions),
-        normalizePermissionConfig(project.permissions, { allowDomains: false }),
+        normalizePermissionConfig(project.permissions, {
+            allowDomains: false,
+            allowMcp: false,
+        }),
     );
 
     // Positive Bash rules weaken the unknown-command boundary, so only global

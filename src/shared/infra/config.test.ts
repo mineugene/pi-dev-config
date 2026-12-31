@@ -163,6 +163,17 @@ describe("loadConfig merge", () => {
         });
     });
 
+    it("accepts MCP classification only from global configuration", () => {
+        writeGlobal({ permissions: { mcp: { "forge-jo": { get_issue: "read" } } } });
+        writeProject({
+            permissions: { mcp: { forge_jo: { delete_issue: "write" }, other: { read: "read" } } },
+        });
+
+        expect(loadConfig(projectDir).permissions).toEqual({
+            mcp: { forge_jo: { get_issue: "read" } },
+        });
+    });
+
     it("accepts allowedDomains only from global configuration", () => {
         writeGlobal({ permissions: { allowedDomains: ["github.com", "*.nixos.org"] } });
         writeProject({ permissions: { allowedDomains: ["example.com", "*.github.com"] } });

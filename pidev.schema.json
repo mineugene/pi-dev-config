@@ -669,6 +669,20 @@
                         "type": "string"
                     },
                     "description": "Global web_read allowlist. Exact hosts or leading wildcards such as *.example.com for the apex and subdomains. Project values are ignored."
+                },
+                "mcp": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "patternProperties": {
+                                "^.*$": {
+                                    "enum": ["read", "write"]
+                                }
+                            }
+                        }
+                    },
+                    "description": "Global MCP tool classification by server and tool name. Unclassified tools are denied. Project values are ignored."
                 }
             },
             "additionalProperties": false

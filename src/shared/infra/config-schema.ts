@@ -147,6 +147,16 @@ const PermissionSchema = Type.Object({
                 "Global web_read allowlist. Exact hosts or leading wildcards such as *.example.com for the apex and subdomains. Project values are ignored.",
         }),
     ),
+    mcp: Type.Optional(
+        Type.Record(
+            Type.String(),
+            Type.Record(Type.String(), Type.Enum(["read", "write"] as const)),
+            {
+                description:
+                    "Global MCP tool classification by server and tool name. Unclassified tools are denied. Project values are ignored.",
+            },
+        ),
+    ),
 });
 
 const RoutingModelConfigSchema = Type.Object({

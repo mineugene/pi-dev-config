@@ -1,6 +1,6 @@
 # pi-dev-config
 
-Domain language for this Pi configuration package: the planning and issue workflows of its bundled skills, and its model routing.
+Domain language for this Pi configuration package: the planning and issue workflows of its bundled skills, its model routing, and MCP authorization.
 
 ## Language
 
@@ -41,6 +41,10 @@ Domain language for this Pi configuration package: the planning and issue workfl
 **Judge**: The read-only model in cascade mode that approves a draft or sends it to the escalate role. _Avoid_: reviewer, when cascade is meant
 
 **Revision round**: One pass where a judge or reviewers evaluate a draft and, on objection, the drafter or escalate model revises it. _Avoid_: retry
+
+### Permissions
+
+**MCP classification**: The global user's declaration that one MCP tool reads or writes. A server's annotations can only tighten it, and an unclassified tool cannot be called. _Avoid_: MCP allowlist, trusted annotations
 
 ## Relationships
 

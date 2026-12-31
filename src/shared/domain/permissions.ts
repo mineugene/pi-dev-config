@@ -1,3 +1,4 @@
+import { type McpClassification, normalizeMcpClassification } from "./mcp.ts";
 import { isPlainRecord } from "./record.ts";
 import { isAllowedWebDomain, normalizeAllowedDomains } from "./web-domain-rules.ts";
 
@@ -22,6 +23,7 @@ export interface PermissionConfig {
     readonly mode?: PermissionMode;
     readonly effects?: Partial<Record<PermissionEffect, PermissionDecision>>;
     readonly allowedDomains?: readonly string[];
+    readonly mcp?: McpClassification;
 }
 
 export interface PermissionOperation {
@@ -39,14 +41,17 @@ export interface PermissionPolicy {
     readonly mode: PermissionMode;
     readonly effects?: Partial<Record<PermissionEffect, PermissionDecision>>;
     readonly allowedDomains?: readonly string[];
+    readonly mcp?: McpClassification;
 }
 
 export function resolvePermissionPolicy(config: PermissionConfig | undefined): PermissionPolicy {
     const allowedDomains = normalizeAllowedDomains(config?.allowedDomains);
+    const mcp = normalizeMcpClassification(config?.mcp);
     return {
         mode: config?.mode ?? "auto",
         ...(config?.effects === undefined ? {} : { effects: config.effects }),
         ...(allowedDomains === undefined ? {} : { allowedDomains }),
+        ...(mcp === undefined ? {} : { mcp }),
     };
 }
 
@@ -131,10 +136,32 @@ export function isInsideDirectory(resource: string, directory: string): boolean 
     );
 }
 
+const MCP_RESOURCE_TOOL_NAMES: ReadonlySet<string> = new Set([
+    "list_mcp_resources",
+    "list_mcp_resource_templates",
+    "read_mcp_resource",
+]);
+
+function isMcpRead(operation: PermissionOperation): boolean {
+    return (
+        (operation.tool.startsWith("mcp__") || MCP_RESOURCE_TOOL_NAMES.has(operation.tool)) &&
+        operation.effects.has("read") &&
+        !operation.effects.has("write")
+    );
+}
+
 function effectDecisionsFor(
     operation: PermissionOperation,
     policy: PermissionPolicy,
 ): PermissionDecision[] {
+    if (isMcpRead(operation)) {
+        const read = policy.effects?.read ?? defaultDecisionForEffect(policy.mode, "read");
+        const network =
+            policy.effects?.network === "ask" || policy.effects?.network === "deny"
+                ? policy.effects.network
+                : "allow";
+        return [mostRestrictive(read, network)];
+    }
     return [...operation.effects].map((effect) => {
         const configured = policy.effects?.[effect];
         if (operation.tool === "web_read" && effect === "network") {
@@ -180,7 +207,7 @@ function isPermissionDecision(value: unknown): value is PermissionDecision {
 /** Drops malformed permission fields so authorization falls back to the built-in profile. */
 export function normalizePermissionConfig(
     value: unknown,
-    options: { allowDomains?: boolean } = {},
+    options: { allowDomains?: boolean; allowMcp?: boolean } = {},
 ): PermissionConfig | undefined {
     if (!isPlainRecord(value)) return undefined;
 
@@ -195,12 +222,17 @@ export function normalizePermissionConfig(
     const mode = isPermissionMode(value.mode) ? value.mode : undefined;
     const allowedDomains =
         options.allowDomains === false ? undefined : normalizeAllowedDomains(value.allowedDomains);
-    return mode === undefined && Object.keys(effects).length === 0 && allowedDomains === undefined
+    const mcp = options.allowMcp === false ? undefined : normalizeMcpClassification(value.mcp);
+    return mode === undefined &&
+        Object.keys(effects).length === 0 &&
+        allowedDomains === undefined &&
+        mcp === undefined
         ? undefined
         : {
               ...(mode === undefined ? {} : { mode }),
               ...(Object.keys(effects).length === 0 ? {} : { effects }),
               ...(allowedDomains === undefined ? {} : { allowedDomains }),
+              ...(mcp === undefined ? {} : { mcp }),
           };
 }
 
@@ -220,6 +252,7 @@ export function mergePermissionConfigs(
                   ...(project.effects === undefined ? {} : { effects: project.effects }),
               };
     const allowedDomains = global?.allowedDomains;
+    const mcp = global?.mcp;
     if (global === undefined) {
         return projectConfig === undefined ||
             (projectConfig.mode === undefined && projectConfig.effects === undefined)
@@ -259,6 +292,7 @@ export function mergePermissionConfigs(
         ...(mode === undefined ? {} : { mode }),
         ...(Object.keys(effects).length === 0 ? {} : { effects }),
         ...(allowedDomains === undefined ? {} : { allowedDomains }),
+        ...(mcp === undefined ? {} : { mcp }),
     };
 }
 
